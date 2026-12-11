@@ -36,6 +36,7 @@ public partial class App : Application
         services.AddSingleton<ICaptureGateway, PythonCliCaptureGateway>();
         services.AddSingleton<IRealtimeGateway, PythonCliRealtimeGateway>();
         services.AddSingleton<ISignalMonitorGateway, PythonCliMonitorGateway>();
+        services.AddSingleton<IRobotGateway, PythonCliRobotGateway>();
         services.AddSingleton<IRecordingPlayback, FileRecordingPlayback>();
         services.AddSingleton<ISessionLog, JsonlSessionLog>();
         services.AddSingleton<IDataCatalog, FileSystemDataCatalog>();
@@ -62,6 +63,7 @@ public partial class App : Application
         services.AddSingleton<DatabaseViewModel>();
         services.AddSingleton<RealtimeViewModel>();
         services.AddSingleton<OscilloscopeViewModel>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 

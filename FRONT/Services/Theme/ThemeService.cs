@@ -9,6 +9,9 @@ public interface IThemeService
 {
     AppTheme Current { get; }
     void Apply(AppTheme theme);
+
+    /// <summary>Se produce cuando el tema activo cambia, venga de la barra lateral o de Configuración.</summary>
+    event Action? ThemeChanged;
 }
 
 /// <summary>
@@ -19,11 +22,15 @@ public sealed class ThemeService(ISettingsStore settings) : IThemeService
 {
     private ResourceDictionary? _active;
 
+    public event Action? ThemeChanged;
+
     public AppTheme Current { get; private set; } =
         Enum.TryParse<AppTheme>(settings.Load().Theme, out var saved) ? saved : AppTheme.Light;
 
     public void Apply(AppTheme theme)
     {
+        if (_active is not null && theme == Current) return;
+
         var resources = System.Windows.Application.Current.Resources.MergedDictionaries;
         var next = new ResourceDictionary
         {
@@ -33,7 +40,9 @@ public sealed class ThemeService(ISettingsStore settings) : IThemeService
         resources.Insert(0, next);
         _active = next;
 
+        var changed = Current != theme;
         Current = theme;
         settings.Save(settings.Load() with { Theme = theme.ToString() });
+        if (changed) ThemeChanged?.Invoke();
     }
 }

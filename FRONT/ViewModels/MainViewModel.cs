@@ -26,6 +26,8 @@ public partial class MainViewModel : BaseViewModel
         _themeService = themeService;
         Status = status;
         _isDarkTheme = themeService.Current == AppTheme.Dark;
+        // Configuración también cambia el tema: el interruptor de la barra lateral debe seguirlo.
+        themeService.ThemeChanged += () => IsDarkTheme = themeService.Current == AppTheme.Dark;
 
         _navigationService.CurrentViewModelChanged += () =>
         {
@@ -41,10 +43,12 @@ public partial class MainViewModel : BaseViewModel
     public bool IsRealtimeActive => CurrentView is RealtimeViewModel;
     public bool IsDatabaseActive => CurrentView is DatabaseViewModel;
     public bool IsScopeActive => CurrentView is OscilloscopeViewModel;
+    public bool IsSettingsActive => CurrentView is SettingsViewModel;
 
     partial void OnCurrentViewChanged(BaseViewModel? value)
     {
         OnPropertyChanged(nameof(IsScopeActive));
+        OnPropertyChanged(nameof(IsSettingsActive));
         OnPropertyChanged(nameof(IsHomeActive));
         OnPropertyChanged(nameof(IsCaptureActive));
         OnPropertyChanged(nameof(IsTrainingActive));
@@ -71,6 +75,9 @@ public partial class MainViewModel : BaseViewModel
 
     [RelayCommand]
     private void NavigateScope() => _navigationService.NavigateTo<OscilloscopeViewModel>();
+
+    [RelayCommand]
+    private void NavigateSettings() => _navigationService.NavigateTo<SettingsViewModel>();
 
     [RelayCommand]
     private void UseLightTheme() => IsDarkTheme = false;

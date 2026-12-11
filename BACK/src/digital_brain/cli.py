@@ -11,6 +11,7 @@ from digital_brain.application.realtime import RealtimeClassifier
 from digital_brain.application.training import train_classifier
 from digital_brain.domain.signal_features import SpectralFeatureExtractor
 from digital_brain.infrastructure.capture import ExecutableCapture
+from digital_brain.infrastructure.robot import check_connection
 
 
 def main() -> None:
@@ -67,8 +68,16 @@ def main() -> None:
         default="ConDumpAuto.exe",
         help="Nombre del ejecutable dentro de la carpeta (por defecto: ConDumpAuto.exe).",
     )
+    robot_command = commands.add_parser("robot-check", help="Comprueba que el robot UGOT responde en la dirección IP indicada.")
+    robot_command.add_argument("ip", help="Dirección IP del robot, en la misma red Wi-Fi que la computadora.")
     arguments = parser.parse_args()
-    if arguments.command == "build-dataset":
+    if arguments.command == "robot-check":
+        try:
+            check_connection(arguments.ip)
+        except RuntimeError as error:
+            robot_command.exit(1, f"{error}\n")
+        print(f"Robot conectado en {arguments.ip}.", flush=True)
+    elif arguments.command == "build-dataset":
         dataset = build_dataset(arguments.input_directory, arguments.output_path, arguments.label, _extractor(arguments.sample_rate))
         print(f"Dataset creado: {arguments.output_path} ({len(dataset)} filas)")
     elif arguments.command == "capture":
