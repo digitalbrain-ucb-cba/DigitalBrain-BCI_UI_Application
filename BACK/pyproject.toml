@@ -9,5 +9,9 @@ description = "Procesamiento y clasificación de señales de DigitalBrain"
 requires-python = ">=3.10"
 dependencies = ["numpy", "pandas", "scikit-learn"]
 
+[project.optional-dependencies]
+# SDK del robot UGOT (UBTECH): solo hace falta para mover el robot desde predict o robot-test.
+robot = ["ugot>=0.2.13"]
+
 [tool.setuptools.packages.find]
 where = ["src"]

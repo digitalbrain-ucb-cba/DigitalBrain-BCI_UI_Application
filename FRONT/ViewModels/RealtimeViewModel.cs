@@ -20,13 +20,14 @@ public sealed record ModelOption(string FilePath)
 }
 
 /// <summary>Fila del historial de predicciones.</summary>
-public sealed record PredictionItem(string NumberText, string Name, string AccentHex, string ConfidenceText);
+/// <param name="RobotText">Orden que recibió el robot, o vacío si no se usa.</param>
+public sealed record PredictionItem(string NumberText, string Name, string AccentHex, string ConfidenceText, string RobotText = "");
 
 /// <summary>
 /// Pantalla «Tiempo real» (paso 3): elige sujeto, tipo (MI o M) y uno de sus modelos, lanza el capturador con él y muestra la clase de las últimas
 /// ventanas con la confianza del modelo en cada una. En vivo no se conoce el movimiento real, así que esa confianza
-/// es lo único que se puede mostrar: no es una exactitud medida.
-/// El envío de comandos al robot UGOT todavía no está conectado.
+/// es lo único que se puede mostrar: no es una exactitud medida. Si la sección <see cref="Robot"/> está activada, el backend
+/// mueve el robot UGOT con cada decisión y lo detiene al terminar.
 /// </summary>
 public partial class RealtimeViewModel : BaseViewModel
 {
@@ -59,7 +60,8 @@ public partial class RealtimeViewModel : BaseViewModel
         IDataCatalog catalog,
         IModelStore models,
         IDialogService dialogs,
-        SystemStatusViewModel status)
+        SystemStatusViewModel status,
+        RobotControlViewModel robot)
     {
         Title = "Tiempo real";
         _navigationService = navigationService;
@@ -71,9 +73,17 @@ public partial class RealtimeViewModel : BaseViewModel
         _dialogs = dialogs;
         Status = status;
         Status.PropertyChanged += OnStatusChanged;
+        Robot = robot;
+        // No se predice mientras se prueba el robot: serían dos conexiones dándole órdenes.
+        Robot.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(RobotControlViewModel.IsTesting))
+                TogglePredictionCommand.NotifyCanExecuteChanged();
+        };
     }
 
     public SystemStatusViewModel Status { get; }
+    public RobotControlViewModel Robot { get; }
     public ObservableCollection<string> Subjects { get; } = [];
     public IReadOnlyList<ModelType> ModelTypes => ModelType.All;
     public ObservableCollection<ModelOption> Models { get; } = [];
@@ -91,6 +101,9 @@ public partial class RealtimeViewModel : BaseViewModel
     [ObservableProperty] private string _currentPrediction = NoPrediction;
     [ObservableProperty] private string _currentConfidence = NoPrediction;
     [ObservableProperty] private string _predictionCountText = "0";
+    /// <summary>La predicción en curso mueve el robot: se muestra su última orden.</summary>
+    [ObservableProperty] private bool _isRobotActive;
+    [ObservableProperty] private string _currentRobotAction = NoPrediction;
     [ObservableProperty] private string _deviceStatus = "";
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _isError;
@@ -201,6 +214,7 @@ public partial class RealtimeViewModel : BaseViewModel
             }.OfType<string>());
         if (value is not null)
             Status.RefreshModel(value.FilePath);
+        Robot.SetMovements(info?.Movements ?? [], _catalog.GetMovements());
     }
 
     partial void OnIsPredictingChanged(bool value)
@@ -265,6 +279,13 @@ public partial class RealtimeViewModel : BaseViewModel
             return;
         }
 
+        var robot = Robot.BuildControl(out var robotError);
+        if (robotError is not null)
+        {
+            ShowMessage($"Robot: {robotError} Corrígelo en la sección Robot UGOT o desactívalo.", isError: true);
+            return;
+        }
+
         _movements = _catalog.GetMovements().ToDictionary(m => m.Label);
         _predictionCount = 0;
         PredictionCountText = "0";
@@ -272,14 +293,19 @@ public partial class RealtimeViewModel : BaseViewModel
         CurrentConfidence = NoPrediction;
         RecentPredictions.Clear();
         DeviceStatus = "";
-        ShowMessage("Iniciando; la primera decisión llega tras 1 s de señal válida.");
+        IsRobotActive = robot is not null;
+        CurrentRobotAction = NoPrediction;
+        ShowMessage(robot is null
+            ? "Iniciando; la primera decisión llega tras 1 s de señal válida."
+            : "Conectando con el robot; la primera decisión llega tras 1 s de señal válida.");
         _predictionCts = new CancellationTokenSource();
         IsPredicting = true;
+        Robot.IsLocked = true;
 
         try
         {
             var outcome = await _gateway.RunAsync(
-                new RealtimeRequest(ExecutablePath, model.FilePath), OnPrediction, OnDeviceLog, _predictionCts.Token);
+                new RealtimeRequest(ExecutablePath, model.FilePath, robot), OnPrediction, OnDeviceLog, _predictionCts.Token);
             if (outcome.Cancelled)
                 ShowMessage("Predicción detenida.");
             else
@@ -293,13 +319,15 @@ public partial class RealtimeViewModel : BaseViewModel
         {
             IsPredicting = false;
             IsStopping = false;
+            Robot.IsLocked = false;
             Status.IsHeadsetStreaming = false;
             _predictionCts.Dispose();
             _predictionCts = null;
         }
     }
 
-    private bool CanTogglePrediction() => IsPredicting || (!Status.IsCapturing && !Status.IsTraining && !Status.IsMonitoring);
+    private bool CanTogglePrediction() =>
+        IsPredicting || (!Status.IsCapturing && !Status.IsTraining && !Status.IsMonitoring && !Robot.IsTesting);
 
     /// <summary>Detiene la predicción en curso, si hay una; también se llama al cerrar la aplicación.</summary>
     public void Stop() => _predictionCts?.Cancel();
@@ -313,9 +341,16 @@ public partial class RealtimeViewModel : BaseViewModel
         var movement = _movements.GetValueOrDefault(prediction.Label);
         CurrentPrediction = movement?.DisplayName ?? prediction.Label;
         CurrentConfidence = prediction.Confidence?.ToString("P0", Es) ?? NoPrediction;
+        var robotText = "";
+        if (prediction.RobotActionId is { } actionId)
+        {
+            robotText = RobotAction.FromId(actionId)?.DisplayName ?? actionId;
+            CurrentRobotAction = robotText;
+            Robot.MarkConnected();
+        }
 
         RecentPredictions.Insert(0, new PredictionItem(
-            $"#{PredictionCountText}", CurrentPrediction, movement?.AccentHex ?? UnknownAccentHex, CurrentConfidence));
+            $"#{PredictionCountText}", CurrentPrediction, movement?.AccentHex ?? UnknownAccentHex, CurrentConfidence, robotText));
         if (RecentPredictions.Count > HistorySize)
             RecentPredictions.RemoveAt(HistorySize);
     });

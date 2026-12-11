@@ -13,6 +13,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Encabezado -->
@@ -35,7 +36,7 @@
                 <Border Style="{StaticResource CardStyle}" Padding="32,28" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="Clasificación en vivo" Style="{StaticResource CardTitleStyle}" Margin="0,0,0,8" />
-                        <TextBlock Text="Ventanas de 125 muestras con una decisión nueva cada 63 muestras (0,5 s). El envío de comandos al robot UGOT todavía no está conectado."
+                        <TextBlock Text="Ventanas de 125 muestras con una decisión nueva cada 63 muestras (0,5 s). Para que cada decisión mueva el robot, actívalo en la sección Robot UGOT."
                                    FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="24" />
 
                         <!-- Sujeto, tipo y modelo: igual que en Entrenar -->
@@ -74,6 +75,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="120" />
                                 <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource TileStyle}" Margin="0,0,10,0">
                                 <StackPanel>
@@ -93,6 +95,15 @@
                                 <StackPanel>
                                     <TextBlock Text="Decisiones" Style="{StaticResource TileLabelStyle}" />
                                     <TextBlock Text="{Binding PredictionCountText}" Style="{StaticResource TileValueStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="3" Style="{StaticResource TileStyle}" Margin="10,0,0,0" Width="190"
+                                    Visibility="{Binding IsRobotActive, Converter={StaticResource BoolToVisibility}}"
+                                    ToolTip="Última orden enviada al robot">
+                                <StackPanel>
+                                    <TextBlock Text="Robot" Style="{StaticResource TileLabelStyle}" />
+                                    <TextBlock Text="{Binding CurrentRobotAction}" Style="{StaticResource TileValueStyle}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentRobotAction}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -149,6 +160,20 @@
                                         <DockPanel>
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding ConfidenceText}" FontSize="15" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding RobotText, StringFormat='→ {0}'}" FontSize="13"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                                       MaxWidth="120" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                                                       ToolTip="Orden que recibió el robot">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding RobotText}" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                             <TextBlock DockPanel.Dock="Left" Text="{Binding NumberText}" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
                                                        Foreground="{DynamicResource TextSecondaryBrush}" Width="58" VerticalAlignment="Center" />
                                             <Ellipse DockPanel.Dock="Left" Width="9" Height="9" Fill="{Binding AccentHex}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -164,6 +189,151 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- Robot UGOT -->
+            <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="32,28" Margin="0,28,0,0" DataContext="{Binding Robot}">
+                <StackPanel>
+                    <DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource CheckStyle}" IsChecked="{Binding IsEnabled}"
+                                  IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"
+                                  Content="Mover el robot con las predicciones" />
+                        <TextBlock Text="Robot UGOT" Style="{StaticResource CardTitleStyle}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Summary}" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextWrapping="Wrap" LineHeight="24" Margin="0,8,0,0" />
+
+                    <StackPanel IsEnabled="{Binding CanEdit}">
+                        <TextBlock Text="MONTAJE" Style="{StaticResource FieldLabelStyle}" Margin="0,22,0,6" />
+                        <ListBox Style="{StaticResource ChoiceCardsStyle}" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel}" />
+
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Conexión y velocidades -->
+                            <StackPanel>
+                                <TextBlock Text="IP DEL ROBOT" Style="{StaticResource FieldLabelStyle}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource OutlineButtonStyle}" Margin="10,0,0,0" Padding="18,0"
+                                            Command="{Binding TestConnectionCommand}" ToolTip="Conecta con el robot y lo deja detenido">
+                                        <TextBlock Text="Probar conexión" FontSize="15" />
+                                    </Button>
+                                    <TextBox Style="{StaticResource InputStyle}" Tag="192.168.1.20"
+                                             Text="{Binding Ip, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding IpError}" Style="{StaticResource WarningTextStyle}" />
+                                <TextBlock Style="{StaticResource HintTextStyle}"
+                                           Text="Aparece en la pantalla del robot al encenderlo. Este equipo debe estar en la misma red Wi-Fi." />
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SpeedText}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
+                                    <TextBlock Text="VELOCIDAD AL AVANZAR" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                </DockPanel>
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0"
+                                        Minimum="{Binding SelectedModel.MinSpeed}" Maximum="{Binding SelectedModel.MaxSpeed}"
+                                        Value="{Binding Speed}" />
+                                <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0">
+                                    <Run Text="Al avanzar, retroceder o desplazarse. Este montaje admite" />
+                                    <Run Text="{Binding SpeedRangeText, Mode=OneWay}" /><Run Text="." />
+                                </TextBlock>
+
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TurnSpeedText}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
+                                    <TextBlock Text="VELOCIDAD DE GIRO" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                </DockPanel>
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0"
+                                        Minimum="{Binding SelectedModel.MinTurnSpeed}" Maximum="{Binding SelectedModel.MaxTurnSpeed}"
+                                        Value="{Binding TurnSpeed}" />
+                                <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0">
+                                    <Run Text="Grados por segundo al girar. Este montaje admite" />
+                                    <Run Text="{Binding TurnSpeedRangeText, Mode=OneWay}" /><Run Text="." />
+                                </TextBlock>
+                            </StackPanel>
+
+                            <!-- Cuándo obedece -->
+                            <StackPanel Grid.Column="2">
+                                <DockPanel Margin="0,14,0,0">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding MinConfidenceText}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
+                                    <TextBlock Text="CONFIANZA MÍNIMA" Style="{StaticResource FieldLabelStyle}" Margin="0" />
+                                </DockPanel>
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0" Minimum="0.3" Maximum="0.95"
+                                        TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" Value="{Binding MinConfidence}" />
+                                <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
+                                           Text="El robot solo obedece una predicción si el modelo tiene al menos esta confianza en ella." />
+
+                                <TextBlock Text="SI LA CONFIANZA ES MENOR" Style="{StaticResource FieldLabelStyle}" Margin="0,18,0,6" />
+                                <ListBox Style="{StaticResource SegmentedStyle}" ItemsSource="{Binding LowConfidenceOptions}"
+                                         SelectedItem="{Binding SelectedLowConfidence}" />
+                                <TextBlock Style="{StaticResource HintTextStyle}"
+                                           Text="Detenerlo es lo más seguro; mantener la última orden hace el movimiento más continuo." />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Qué hace con cada movimiento -->
+                        <TextBlock Text="MOVIMIENTO DETECTADO → ORDEN DEL ROBOT" Style="{StaticResource FieldLabelStyle}" Margin="0,26,0,8" />
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:RobotActionRow}">
+                                    <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="320" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="10" Height="10" Fill="{Binding AccentHex}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="16.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Label}" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                            </StackPanel>
+                                            <ComboBox Grid.Column="1" Style="{StaticResource ComboStyle}" ItemsSource="{Binding Actions}"
+                                                      SelectedItem="{Binding Action}" />
+                                            <Button Grid.Column="2" Style="{StaticResource OutlineButtonStyle}" Margin="10,0,0,0" Padding="18,0"
+                                                    Command="{Binding DataContext.TestActionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" ToolTip="Ejecuta esta orden 1 s y detiene el robot">
+                                                <TextBlock Text="Probar" FontSize="15" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource HintTextStyle}"
+                                   Text="Los movimientos son los que aprendió el modelo elegido arriba. «Probar» mueve el robot 1 s con la velocidad elegida y lo detiene: deja espacio libre a su alrededor." />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Message}" FontSize="14" TextWrapping="Wrap" Margin="0,14,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Message}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                        <Button Style="{StaticResource OutlineButtonStyle}" Command="{Binding StopRobotCommand}"
+                                ToolTip="Envía la orden de detenerse al robot">
+                            <TextBlock Text="Detener robot" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </Grid>
     </ScrollViewer>
 </UserControl>

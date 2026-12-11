@@ -302,7 +302,17 @@
                             <TextBlock Text="Modelo" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SidebarTextBrush}" />
                         </DockPanel>
                         <DockPanel Margin="0,4">
-                            <Ellipse Style="{StaticResource StatusDot}" />
+                            <Ellipse>
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse" BasedOn="{StaticResource StatusDot}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status.IsRobotConnected}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource StatusActiveBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Status.RobotDetail}" FontSize="14" Foreground="{DynamicResource SidebarMutedBrush}" VerticalAlignment="Center" />
                             <TextBlock Text="Robot UGOT" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SidebarTextBrush}" />
                         </DockPanel>

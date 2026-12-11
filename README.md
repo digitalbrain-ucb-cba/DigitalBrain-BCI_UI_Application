@@ -10,7 +10,8 @@ DigitalBrain procesa capturas de cuatro canales, extrae características espectr
 | Preparación de datos | La CLI convierte archivos `.txt` en CSV con 16 características por ventana y una etiqueta. |
 | Entrenamiento | La CLI entrena Random Forest, LDA, SVM, Extra Trees o Gradient Boosting. |
 | Inferencia | El comando `predict` lanza el capturador y clasifica en vivo cada ventana de 125 muestras, con una decisión nueva cada 63. Acepta modelos del proyecto y de `MachineLearning.py`. |
-| Interfaz WPF | **Inicio** resume el estado real del sistema. **Capturar** graba por sujeto con la CLI `capture` y muestra los cuatro canales en vivo. **Entrenar** entrena con `build-dataset` + `train` y gestiona los modelos de cada sujeto. **Tiempo real** lista por nombre los modelos de todos los sujetos, ejecuta `predict` y muestra las últimas 20 predicciones con la confianza del modelo en cada una; el envío de comandos al robot UGOT sigue pendiente. **Osciloscopio** muestra en vivo (CLI `monitor`) o desde una grabación la forma de onda filtrada, los pulsos, el espectro FFT y la potencia por banda de cada canal. |
+| Robot UGOT | Con `--robot-type` y `--robot-ip`, `predict` mueve un robot UGOT (araña, perro, coche mecanum, vehículo transformable o de equilibrio) según la etiqueta de cada ventana, y lo detiene al terminar. `robot-test` comprueba la conexión o prueba una orden. |
+| Interfaz WPF | **Inicio** resume el estado real del sistema. **Capturar** graba por sujeto con la CLI `capture` y muestra los cuatro canales en vivo. **Entrenar** entrena con `build-dataset` + `train` y gestiona los modelos de cada sujeto. **Tiempo real** lista por nombre los modelos de todos los sujetos, ejecuta `predict` y muestra las últimas 20 predicciones con la confianza del modelo en cada una; su sección **Robot UGOT** configura el montaje, la IP, las velocidades y la orden del robot para cada movimiento. **Osciloscopio** muestra en vivo (CLI `monitor`) o desde una grabación la forma de onda filtrada, los pulsos, el espectro FFT y la potencia por banda de cada canal. |
 
 ## Estructura
 
@@ -65,6 +66,39 @@ python -m digital_brain.cli predict $capturador datos\ModelMI_Arturo\modelos\Mod
 ```
 
 `build-dataset` y `predict` aceptan `--sample-rate` (125 Hz por defecto; la ventana dura 1 s). `predict` busca `ConDumpAuto.exe` por defecto, lo relanza si termina y se detiene con un error si una ejecución no entrega ninguna muestra válida. `train` acepta también los CSV de `DatosACSVNew.py`, y `predict` los `.pkl` de `MachineLearning.py`.
+
+### Mover el robot UGOT
+
+El control del robot usa el SDK oficial `ugot`, que es opcional. Instálalo una vez en el mismo entorno virtual:
+
+```powershell
+& $pythonDB -m pip install -e ".[robot]"
+```
+
+El robot y el PC deben estar en la misma red Wi-Fi; la IP aparece en la pantalla del robot al encenderlo. Para comprobar la conexión, o probar una orden durante 1 s, desde `BACK/`:
+
+```powershell
+& $pythonDB -m digital_brain.cli robot-test --robot-type spider --robot-ip 192.168.1.20
+& $pythonDB -m digital_brain.cli robot-test --robot-type spider --robot-ip 192.168.1.20 --action forward --seconds 1
+```
+
+Para que la predicción mueva el robot, se indica la orden de cada etiqueta del modelo con `--robot-action`:
+
+```powershell
+& $pythonDB -m digital_brain.cli predict $capturador <modelo.pkl> --robot-type spider --robot-ip 192.168.1.20 `
+    --robot-action brazo_derecho=forward --robot-action pierna_izquierda=backward `
+    --robot-speed 15 --robot-turn-speed 30 --robot-min-confidence 0.6 --robot-low-confidence stop
+```
+
+| Opción | Significado |
+| --- | --- |
+| `--robot-type` | `spider` (araña), `dog` (perro cuadrúpedo), `mecanum` (coche), `transform` (vehículo transformable) o `balance` (vehículo de equilibrio). |
+| `--robot-action ETIQUETA=ACCIÓN` | Acciones: `forward`, `backward`, `turn_left`, `turn_right`, `strafe_left` y `strafe_right` (solo la araña se desplaza de lado) y `stop`. Una etiqueta sin acción detiene el robot. |
+| `--robot-speed`, `--robot-turn-speed` | cm/s y grados/s. Se ajustan a los límites del montaje: araña y perro hasta 25 cm/s; los vehículos, de 5 a 80 cm/s. |
+| `--robot-min-confidence` | Por debajo de esta confianza no se obedece la predicción (0,6 por defecto, como `ReadRealTime.py`). |
+| `--robot-low-confidence` | Qué hacer entonces: `stop` (detenerse, por defecto) o `keep` (mantener la última orden). |
+
+Cada línea de predicción termina con la orden enviada (`Predicción: brazo_derecho | confianza: 91.0% | robot: forward`). Solo se envía una orden al robot cuando cambia. Si se pierde la conexión, la predicción se detiene con un error, y al terminar por cualquier motivo se envía la orden de detenerse.
 
 El primer argumento de `capture` es **la carpeta**, no el archivo `.exe`. Por defecto busca `ConDump.exe` en ella. Si el ejecutable tiene otro nombre, añade `--executable-name ConDumpAuto.exe` o el nombre real. El proceso se inicia con esa carpeta como directorio de trabajo para que pueda encontrar sus dependencias. La ruta se pasa al ejecutar el comando; no se guarda en el código ni en Git.
 

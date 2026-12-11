@@ -11,7 +11,9 @@ Actualmente, WPF se integra con la CLI de Python (`PythonCliBridge`) para operac
 | Capturar a un archivo | Comando `capture` con la ruta de la carpeta externa del programa | No hay eventos estructurados de progreso o control remoto de parada. |
 | Crear CSV | Comando `build-dataset` | Solo argumentos y resultado de texto. |
 | Entrenar | Comando `train` con `--algorithm` | Solo argumentos y exactitud impresa. |
-| Predecir ventanas | Comando `predict` | `PythonCliRealtimeGateway` lee las líneas `Predicción: etiqueta | confianza: 87.0%`; para detenerlo escribe `stop` por stdin, de modo que el capturador libere el casco, y a los 6 s cierra el árbol de procesos si sigue abierto. |
+| Predecir ventanas | Comando `predict` | `PythonCliRealtimeGateway` lee las líneas `Predicción: etiqueta | confianza: 87.0%`, que con robot terminan en `| robot: forward`; para detenerlo escribe `stop` por stdin, de modo que el capturador libere el casco, y a los 6 s cierra el árbol de procesos si sigue abierto. |
+| Mover el robot UGOT | Opciones `--robot-*` de `predict` | La sección «Robot UGOT» de Tiempo real (`RobotControlViewModel`) arma un `RobotControl` con el montaje, la IP, las velocidades, la orden de cada etiqueta y qué hacer con poca confianza. Se guarda en `%LOCALAPPDATA%\DigitalBrain\ui-settings.json`. Python habla con el robot; WPF no se conecta a él. |
+| Probar el robot | Comando `robot-test` | `PythonCliRobotGateway` conecta, ejecuta la orden 1 s y deja el robot detenido. Lo usan «Probar conexión», «Probar» de cada movimiento y «Detener robot». Muestra el mensaje de error de la CLI sin la línea de uso de `argparse`. |
 | Ver la señal en vivo | Comando `monitor` | `PythonCliMonitorGateway` lee una línea `a,b,c,d` por muestra, incluidas las saturadas (`stream_samples(include_saturated=True)`); se detiene igual que `predict`, escribiendo `stop` por stdin. No guarda archivo. |
 
 ## Contrato por definir

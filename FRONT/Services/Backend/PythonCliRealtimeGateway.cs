@@ -9,7 +9,8 @@ namespace DigitalBrain.UI.Services.Backend;
 
 /// <summary>
 /// Predicción a través del backend: ejecuta <c>python -m digital_brain.cli predict</c>, que lanza el capturador
-/// y escribe una línea <c>Predicción: etiqueta | confianza: 87.0%</c> por ventana. No termina sola: al cancelar se le
+/// y escribe una línea <c>Predicción: etiqueta | confianza: 87.0%</c> por ventana; con robot, la línea termina en
+/// <c>| robot: forward</c> con la orden que recibió y Python lo detiene al terminar. No termina sola: al cancelar se le
 /// pide parar por stdin para que el capturador libere el casco, y pasado <see cref="StopTimeout"/> se cierra a la fuerza.
 /// </summary>
 public sealed partial class PythonCliRealtimeGateway(IBackendEnvironment environment) : IRealtimeGateway
@@ -17,7 +18,7 @@ public sealed partial class PythonCliRealtimeGateway(IBackendEnvironment environ
     /// <summary>Python da 3 s al capturador para cerrar y 1 s más para terminarlo.</summary>
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(6);
 
-    [GeneratedRegex(@"^Predicción:\s*(?<label>.+?)(?:\s+\|\s+confianza:\s*(?<confidence>[0-9.]+)%)?\s*$")]
+    [GeneratedRegex(@"^Predicción:\s*(?<label>.+?)(?:\s+\|\s+confianza:\s*(?<confidence>[0-9.]+)%)?(?:\s+\|\s+robot:\s*(?<robot>\w+))?\s*$")]
     private static partial Regex PredictionRegex();
 
     public async Task<RealtimeOutcome> RunAsync(
@@ -48,6 +49,20 @@ public sealed partial class PythonCliRealtimeGateway(IBackendEnvironment environ
                  })
         {
             startInfo.ArgumentList.Add(argument);
+        }
+        if (request.Robot is { } robot)
+        {
+            foreach (var argument in PythonCliRobotGateway.ConnectionArguments(robot.Connection))
+                startInfo.ArgumentList.Add(argument);
+            foreach (var (label, action) in robot.Actions)
+            {
+                startInfo.ArgumentList.Add("--robot-action");
+                startInfo.ArgumentList.Add($"{label}={action}");
+            }
+            startInfo.ArgumentList.Add("--robot-min-confidence");
+            startInfo.ArgumentList.Add(robot.MinConfidence.ToString("0.###", CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("--robot-low-confidence");
+            startInfo.ArgumentList.Add(robot.KeepOnLowConfidence ? "keep" : "stop");
         }
 
         // Sin using: al cancelar puede quedar una lectura bloqueada en una tubería que otro proceso mantiene abierta.
@@ -102,7 +117,7 @@ public sealed partial class PythonCliRealtimeGateway(IBackendEnvironment environ
         var error = stderr.ToString().Trim();
         return RealtimeOutcome.Failed(string.IsNullOrEmpty(error)
             ? $"La predicción terminó con código {exitCode}."
-            : PythonCliCaptureGateway.LastLines(error, 3));
+            : PythonCliCaptureGateway.ErrorMessage(error));
     }
 
     private static void RequestStop(Process process)
@@ -133,8 +148,10 @@ public sealed partial class PythonCliRealtimeGateway(IBackendEnvironment environ
     private static RealtimePrediction ToPrediction(Match match)
     {
         var confidence = match.Groups["confidence"];
+        var robot = match.Groups["robot"];
         return new RealtimePrediction(
             match.Groups["label"].Value,
-            confidence.Success ? double.Parse(confidence.Value, CultureInfo.InvariantCulture) / 100 : null);
+            confidence.Success ? double.Parse(confidence.Value, CultureInfo.InvariantCulture) / 100 : null,
+            robot.Success ? robot.Value : null);
     }
 }

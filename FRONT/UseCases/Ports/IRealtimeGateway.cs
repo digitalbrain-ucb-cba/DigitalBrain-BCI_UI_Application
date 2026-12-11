@@ -16,11 +16,13 @@ public interface IRealtimeGateway
 
 /// <param name="ExecutablePath">Ruta completa del ejecutable (p. ej. ConDumpAuto.exe).</param>
 /// <param name="ModelPath">Modelo <c>.pkl</c> entrenado en la aplicación o con MachineLearning.py.</param>
-public sealed record RealtimeRequest(string ExecutablePath, string ModelPath);
+/// <param name="Robot">Robot que mueven las predicciones, o <c>null</c> para solo clasificar.</param>
+public sealed record RealtimeRequest(string ExecutablePath, string ModelPath, RobotControl? Robot = null);
 
 /// <param name="Label">Etiqueta del dataset.</param>
 /// <param name="Confidence">Probabilidad de 0 a 1 que el modelo da a su etiqueta, o <c>null</c> si el modelo no la calcula. No es una exactitud medida.</param>
-public sealed record RealtimePrediction(string Label, double? Confidence);
+/// <param name="RobotActionId">Orden que recibió el robot en esta ventana (<c>forward</c>, <c>stop</c>…), o <c>null</c> si no hay robot.</param>
+public sealed record RealtimePrediction(string Label, double? Confidence, string? RobotActionId = null);
 
 public sealed record RealtimeOutcome(bool Cancelled, string? Error)
 {

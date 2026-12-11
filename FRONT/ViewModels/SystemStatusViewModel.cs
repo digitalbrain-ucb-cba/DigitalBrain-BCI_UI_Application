@@ -14,7 +14,9 @@ public partial class SystemStatusViewModel : ObservableObject
     [ObservableProperty] private bool _isModelReady;
     [ObservableProperty] private string _modelDetail = "sin entrenar";
 
-    [ObservableProperty] private string _robotDetail = "Wi-Fi";
+    /// <summary>La última prueba o la predicción en curso llegaron al robot.</summary>
+    [ObservableProperty] private bool _isRobotConnected;
+    [ObservableProperty] private string _robotDetail = "Desactivado";
     [ObservableProperty] private int _recordingCount;
     [ObservableProperty] private string _recordingCountText = "— grabaciones";
 
@@ -36,38 +38,37 @@ public partial class SystemStatusViewModel : ObservableObject
         ModelDetail = IsModelReady ? Path.GetFileName(modelPath)! : "sin entrenar";
     }
 
-    public void UpdateHeadsetStatus(bool hasPort, string? portName = null)
-    {
-        ConnectedPortName = portName ?? "";
+    /// <summary>El detector encontró el casco enchufado en su última comprobación.</summary>
+    private bool _isHeadsetPresent;
 
-        if (IsHeadsetStreaming || IsHeadsetBusy)
-        {
-            IsHeadsetConnected = true;
-            HeadsetDetail = "Transmitiendo";
-        }
-        else if (hasPort)
-        {
-            IsHeadsetConnected = true;
-            HeadsetDetail = !string.IsNullOrWhiteSpace(portName) ? $"Conectado ({portName})" : "Conectado";
-        }
-        else
-        {
-            IsHeadsetConnected = false;
-            HeadsetDetail = "Desconectado";
-        }
+    /// <summary>Resultado del detector de hardware: si el casco está enchufado y en qué puerto COM, si tiene uno.</summary>
+    public void UpdateHeadsetStatus(bool isPresent, string? portName = null)
+    {
+        _isHeadsetPresent = isPresent;
+        ConnectedPortName = isPresent ? portName ?? "" : "";
+        RefreshHeadset();
     }
 
-    partial void OnIsCapturingChanged(bool value) =>
-        UpdateHeadsetStatus(!string.IsNullOrWhiteSpace(ConnectedPortName), ConnectedPortName);
+    /// <summary>
+    /// Verde si el detector ve el casco o si están llegando muestras suyas (eso prueba la conexión aunque el detector no
+    /// reconozca el dispositivo). Una captura en curso sola no basta: el casco pudo desenchufarse.
+    /// </summary>
+    private void RefreshHeadset()
+    {
+        IsHeadsetConnected = _isHeadsetPresent || IsHeadsetStreaming;
+        HeadsetDetail = !IsHeadsetConnected ? "Desconectado"
+            : IsHeadsetStreaming || IsHeadsetBusy ? "Transmitiendo"
+            : string.IsNullOrWhiteSpace(ConnectedPortName) ? "Conectado"
+            : $"Conectado ({ConnectedPortName})";
+    }
 
-    partial void OnIsPredictingChanged(bool value) =>
-        UpdateHeadsetStatus(!string.IsNullOrWhiteSpace(ConnectedPortName), ConnectedPortName);
+    partial void OnIsCapturingChanged(bool value) => RefreshHeadset();
 
-    partial void OnIsMonitoringChanged(bool value) =>
-        UpdateHeadsetStatus(!string.IsNullOrWhiteSpace(ConnectedPortName), ConnectedPortName);
+    partial void OnIsPredictingChanged(bool value) => RefreshHeadset();
 
-    partial void OnIsHeadsetStreamingChanged(bool value) =>
-        UpdateHeadsetStatus(!string.IsNullOrWhiteSpace(ConnectedPortName), ConnectedPortName);
+    partial void OnIsMonitoringChanged(bool value) => RefreshHeadset();
+
+    partial void OnIsHeadsetStreamingChanged(bool value) => RefreshHeadset();
 
     partial void OnRecordingCountChanged(int value) =>
         RecordingCountText = value == 1 ? "1 grabación" : $"{value} grabaciones";

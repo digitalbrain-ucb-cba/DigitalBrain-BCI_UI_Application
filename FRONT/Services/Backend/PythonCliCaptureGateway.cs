@@ -147,6 +147,17 @@ public sealed partial class PythonCliCaptureGateway(IBackendEnvironment environm
         }
     }
 
+    /// <summary>
+    /// Mensaje que mostrar de la salida de error de la CLI: el texto de <c>argparse</c> («digital-brain predict: error: …») sin la
+    /// línea de uso, o las últimas líneas si es otro error.
+    /// </summary>
+    internal static string ErrorMessage(string stderr)
+    {
+        const string marker = ": error: ";
+        var line = stderr.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Contains(marker, StringComparison.Ordinal));
+        return line is null ? LastLines(stderr, 3) : line[(line.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+    }
+
     internal static string LastLines(string text, int count) =>
         string.Join(Environment.NewLine, text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 0).TakeLast(count));
 }
