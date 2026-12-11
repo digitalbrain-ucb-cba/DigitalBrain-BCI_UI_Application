@@ -11,6 +11,9 @@ public interface IRobotGateway
 
     /// <summary>Si el robot de esa IP acepta conexiones ahora mismo; no le envía órdenes. Para el indicador de la barra lateral.</summary>
     Task<bool> IsReachableAsync(string ip, CancellationToken cancellationToken);
+
+    /// <summary>Inicializa la conexión con el robot en <paramref name="ip"/>.</summary>
+    Task<RobotCheckResult> CheckConnectionAsync(string ip, CancellationToken cancellationToken = default);
 }
 
 /// <param name="ModelId">Montaje (<c>--robot-type</c>).</param>
@@ -30,3 +33,5 @@ public sealed record RobotControl(
     bool KeepOnLowConfidence);
 
 public sealed record RobotTestOutcome(bool Succeeded, string Message);
+
+public sealed record RobotCheckResult(bool Connected, string Message);

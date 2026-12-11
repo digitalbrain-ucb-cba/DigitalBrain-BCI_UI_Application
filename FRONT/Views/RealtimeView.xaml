@@ -233,7 +233,7 @@
                                                Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
                                     <TextBlock Text="VELOCIDAD AL AVANZAR" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                 </DockPanel>
-                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0"
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0" IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
                                         Minimum="{Binding SelectedModel.MinSpeed}" Maximum="{Binding SelectedModel.MaxSpeed}"
                                         Value="{Binding Speed}" />
                                 <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0">
@@ -246,7 +246,7 @@
                                                Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
                                     <TextBlock Text="VELOCIDAD DE GIRO" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                 </DockPanel>
-                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0"
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0" IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
                                         Minimum="{Binding SelectedModel.MinTurnSpeed}" Maximum="{Binding SelectedModel.MaxTurnSpeed}"
                                         Value="{Binding TurnSpeed}" />
                                 <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0">
@@ -262,7 +262,7 @@
                                                Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" />
                                     <TextBlock Text="CONFIANZA MÍNIMA" Style="{StaticResource FieldLabelStyle}" Margin="0" />
                                 </DockPanel>
-                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0" Minimum="0.3" Maximum="0.95"
+                                <Slider Style="{StaticResource SliderStyle}" Margin="0,4,0,0" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Minimum="0.3" Maximum="0.95"
                                         TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" Value="{Binding MinConfidence}" />
                                 <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"
                                            Text="El robot solo obedece una predicción si el modelo tiene al menos esta confianza en ella." />

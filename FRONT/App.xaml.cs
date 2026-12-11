@@ -64,6 +64,7 @@ public partial class App : Application
         services.AddSingleton<RobotControlViewModel>();
         services.AddSingleton<RealtimeViewModel>();
         services.AddSingleton<OscilloscopeViewModel>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
 
